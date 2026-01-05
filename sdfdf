@@ -1,0 +1,100 @@
+using UnityEngine;
+
+[RequireComponent(typeof(Rigidbody))]
+public class TofasMasterController : MonoBehaviour
+{
+    [Header("Sürüş Ayarları")]
+    public WheelCollider fl, fr, bl, br; // Ön sol, Ön sağ, Arka sol, Arka sağ
+    public Transform flT, frT, blT, brT;
+    public float motorForce = 1800f; // Doğan SLX gücü
+    public float maxSteerAngle = 38f; // Yanlama açısı
+    public float brakeForce = 4000f;
+
+    [Header("Varex & Ses Sistemi")]
+    public AudioSource engineAudio;
+    public AudioClip varexOpenClip;
+    public AudioClip varexClosedClip;
+    private bool isVarexOpen = false;
+
+    [Header("Basık Araç (Modifiye)")]
+    public float suspensionDistance = 0.15f; // Aracı basmak için bunu düşür
+
+    private Rigidbody rb;
+
+    void Start()
+    {
+        rb = GetComponent<Rigidbody>();
+        rb.mass = 1250; // Tofaş ağırlığı
+        
+        // İlk başta ses ayarını yap
+        if(engineAudio != null) engineAudio.clip = varexClosedClip;
+        
+        // Süspansiyonları ayarla (Basık araç hissi)
+        SetSuspension(suspensionDistance);
+    }
+
+    void FixedUpdate()
+    {
+        // 1. Sürüş Kontrolü (WASD)
+        float v = Input.GetAxis("Vertical");
+        float h = Input.GetAxis("Horizontal");
+
+        // Arkadan itiş (Tofaş ruhu)
+        bl.motorTorque = v * motorForce;
+        br.motorTorque = v * motorForce;
+
+        // Direksiyon
+        fl.steerAngle = h * maxSteerAngle;
+        fr.steerAngle = h * maxSteerAngle;
+
+        // Fren (Space)
+        if (Input.GetKey(KeyCode.Space)) {
+            bl.brakeTorque = brakeForce;
+            br.brakeTorque = brakeForce;
+        } else {
+            bl.brakeTorque = 0;
+            br.brakeTorque = 0;
+        }
+
+        UpdateWheelVisuals();
+    }
+
+    void Update()
+    {
+        // 2. Varex Kontrolü (V Tuşu)
+        if (Input.GetKeyDown(KeyCode.V))
+        {
+            isVarexOpen = !isVarexOpen;
+            engineAudio.clip = isVarexOpen ? varexOpenClip : varexClosedClip;
+            engineAudio.Play();
+            Debug.Log(isVarexOpen ? "Varex Açıldı: Çatara Patara!" : "Varex Kapandı: Sessiz Mod.");
+        }
+    }
+
+    // Tekerleklerin dönme ve açı görselleştirmesi
+    void UpdateWheelVisuals()
+    {
+        UpdateWheelPos(fl, flT);
+        UpdateWheelPos(fr, frT);
+        UpdateWheelPos(bl, blT);
+        UpdateWheelPos(br, brT);
+    }
+
+    void UpdateWheelPos(WheelCollider col, Transform t)
+    {
+        Vector3 pos; Quaternion rot;
+        col.GetWorldPose(out pos, out rot);
+        t.position = pos;
+        t.rotation = rot;
+    }
+
+    void SetSuspension(float dist)
+    {
+        JointSpring js = fl.suspensionSpring;
+        js.targetPosition = 0.5f; // Basıklık dengesi
+        fl.suspensionDistance = dist;
+        fr.suspensionDistance = dist;
+        bl.suspensionDistance = dist;
+        br.suspensionDistance = dist;
+    }
+}
